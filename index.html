@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Divine Monday — Travel Engine</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#070707;--p1:#0d0d0d;--p2:#131313;--p3:#191919;
+  --b1:#1e1e1e;--b2:#2a2a2a;--b3:#383838;
+  --gold:#c8a84b;--gold2:#e8c870;--golddim:#6a5825;
+  --purple:#8b6fc0;--teal:#2eb87a;--blue:#2a8fd4;
+  --red:#d94040;--orange:#d4822a;--pink:#c060a0;
+  --text:#ddd8cc;--t2:#888;--t3:#444;
+  --mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;min-height:100vh}
+.app{max-width:980px;margin:0 auto;padding:0 14px 32px}
+
+/* HEADER */
+.hdr{display:flex;align-items:baseline;justify-content:space-between;padding:13px 0 11px;border-bottom:1px solid var(--b1);margin-bottom:12px}
+.hdr-logo{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
+.hdr-logo span{color:var(--t3);font-weight:400}
+.hdr-tag{font-family:var(--mono);font-size:9px;color:var(--t3);letter-spacing:.1em}
+
+/* UPLOAD */
+.upload{border:1px dashed var(--b2);padding:11px 14px;font-family:var(--mono);font-size:10px;color:var(--t3);cursor:pointer;border-radius:2px;margin-bottom:10px;transition:all .15s;letter-spacing:.06em}
+.upload:hover,.upload.drag{border-color:var(--gold);color:var(--gold)}
+.upload.ok{border-color:var(--teal);color:var(--teal);border-style:solid}
+.upload input{display:none}
+
+/* WAVEFORM */
+.wf-wrap{position:relative;height:60px;background:var(--p1);border:1px solid var(--b1);border-radius:2px;margin-bottom:10px;overflow:hidden;cursor:pointer}
+.wf-wrap canvas{display:block;width:100%;height:100%}
+.wf-wrap .ph{position:absolute;top:0;bottom:0;width:1px;background:var(--gold);pointer-events:none;left:0;will-change:left}
+.wf-lbl{position:absolute;top:4px;left:8px;font-family:var(--mono);font-size:9px;color:var(--t3);pointer-events:none;letter-spacing:.1em}
+.wf-time{position:absolute;top:4px;right:8px;font-family:var(--mono);font-size:9px;color:var(--t2);pointer-events:none}
+
+/* METERS */
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.meter{background:var(--p1);border:1px solid var(--b1);padding:6px 8px;border-radius:2px}
+.meter-lbl{font-family:var(--mono);font-size:9px;color:var(--t3);letter-spacing:.09em;margin-bottom:3px}
+.meter-bar{height:5px;background:var(--b1);border-radius:1px;overflow:hidden}
+.meter-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--teal) 0%,var(--gold) 65%,var(--red) 100%);border-radius:1px;transition:width .04s}
+
+/* TRANSPORT */
+.transport{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 10px;background:var(--p1);border:1px solid var(--b1);border-radius:2px;margin-bottom:10px}
+.tdiv{width:1px;height:22px;background:var(--b2);margin:0 3px}
+
+/* BUTTONS */
+.btn{font-family:var(--mono);font-size:10px;font-weight:700;padding:5px 11px;border:1px solid var(--b2);background:transparent;color:var(--t2);cursor:pointer;letter-spacing:.08em;border-radius:2px;transition:all .12s;user-select:none;white-space:nowrap}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.on{background:var(--gold);color:#000;border-color:var(--gold)}
+.btn.play-on{background:#0e3d1e;border-color:#2a7a40;color:#4edd88}
+.btn.teal{border-color:var(--teal);color:var(--teal)}
+.btn.teal:hover,.btn.teal.on{background:var(--teal);color:#000;border-color:var(--teal)}
+
+/* MASTER */
+.master{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--p1);border:1px solid var(--b1);border-radius:2px;margin-bottom:10px}
+.master label{font-family:var(--mono);font-size:10px;color:var(--t2);min-width:64px;letter-spacing:.05em}
+.master input[type=range]{flex:1;min-width:60px;accent-color:var(--gold)}
+.master .mv{font-family:var(--mono);font-size:10px;color:var(--text);min-width:36px;text-align:right}
+
+/* MODULES */
+.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+@media(max-width:680px){.modules{grid-template-columns:1fr 1fr}}
+@media(max-width:440px){.modules{grid-template-columns:1fr}}
+
+.module{background:var(--p1);border:1px solid var(--b1);border-radius:2px;padding:10px;position:relative}
+.module.on{border-top:2px solid var(--t3)}
+.module.on.m-pan{border-top-color:var(--blue)}
+.module.on.m-phaser{border-top-color:var(--purple)}
+.module.on.m-flanger{border-top-color:var(--teal)}
+.module.on.m-filter{border-top-color:var(--orange)}
+.module.on.m-tremolo{border-top-color:var(--red)}
+.module.on.m-ring{border-top-color:var(--pink)}
+
+.mhdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mtitle{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);transition:color .15s}
+.module.on .mtitle{color:var(--text)}
+
+/* TOGGLE */
+.tog{width:30px;height:14px;background:var(--b1);border-radius:7px;cursor:pointer;position:relative;transition:background .18s;border:none;outline:none;flex-shrink:0}
+.tog::after{content:'';position:absolute;width:10px;height:10px;background:var(--t3);border-radius:50%;top:2px;left:2px;transition:all .18s}
+.tog.on::after{left:18px}
+.tog.on.t-pan{background:var(--blue)} .tog.on.t-pan::after{background:#fff}
+.tog.on.t-phaser{background:var(--purple)} .tog.on.t-phaser::after{background:#fff}
+.tog.on.t-flanger{background:var(--teal)} .tog.on.t-flanger::after{background:#000}
+.tog.on.t-filter{background:var(--orange)} .tog.on.t-filter::after{background:#000}
+.tog.on.t-tremolo{background:var(--red)} .tog.on.t-tremolo::after{background:#fff}
+.tog.on.t-ring{background:var(--pink)} .tog.on.t-ring::after{background:#fff}
+
+/* MOTION MODE SELECTOR */
+.motion-row{display:flex;gap:3px;margin-bottom:7px;flex-wrap:wrap}
+.mm-btn{font-family:var(--mono);font-size:8px;padding:3px 5px;border:1px solid var(--b2);background:transparent;color:var(--t3);cursor:pointer;border-radius:2px;letter-spacing:.03em;transition:all .1s;flex-shrink:0}
+.mm-btn:hover{color:var(--t2);border-color:var(--b3)}
+.mm-btn.on{background:var(--p3);color:var(--text);border-color:var(--b3)}
+
+/* MINI VIZ */
+.mviz{height:22px;margin-bottom:7px;background:var(--p2);border-radius:1px;overflow:hidden}
+.mviz canvas{display:block;width:100%;height:22px}
+
+/* PARAM ROWS */
+.pr{display:flex;align-items:center;gap:5px;margin-bottom:4px}
+.pr label{font-family:var(--mono);font-size:9px;color:var(--t3);min-width:34px;letter-spacing:.04em;text-transform:uppercase;flex-shrink:0}
+.pr input[type=range]{flex:1;accent-color:var(--gold);cursor:pointer}
+.pr .pv{font-family:var(--mono);font-size:9px;color:var(--text);min-width:36px;text-align:right;flex-shrink:0}
+.pr select{flex:1;font-family:var(--mono);font-size:9px;background:var(--p2);border:1px solid var(--b1);color:var(--text);padding:2px 4px;cursor:pointer;border-radius:2px}
+
+/* MOTION DEPTH (rate modulation) section */
+.msec-title{font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:.1em;text-transform:uppercase;margin:6px 0 4px;padding-top:5px;border-top:1px solid var(--b1)}
+
+/* PAN SPECIAL: 3D SECTION */
+.module.m-pan{grid-column:span 1}
+
+/* FILTER spans full row */
+.module.m-filter{grid-column:span 3}
+@media(max-width:680px){.module.m-filter{grid-column:span 2}}
+@media(max-width:440px){.module.m-filter{grid-column:span 1}}
+.filter-cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:600px){.filter-cols{grid-template-columns:1fr 1fr}}
+
+/* PRESETS */
+.presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;background:var(--p1);border:1px solid var(--b1);border-radius:2px;margin-bottom:10px}
+.presets label{font-family:var(--mono);font-size:10px;color:var(--t2);letter-spacing:.05em;flex-shrink:0}
+.psel{font-family:var(--mono);font-size:10px;background:var(--p2);border:1px solid var(--b1);color:var(--text);padding:4px 7px;cursor:pointer;border-radius:2px;flex:1;min-width:100px}
+.pname{font-family:var(--mono);font-size:10px;background:var(--p2);border:1px solid var(--b1);color:var(--text);padding:4px 7px;border-radius:2px;width:110px;outline:none}
+.pname:focus{border-color:var(--gold)}
+
+/* EXPORT */
+.export{padding:9px 10px;background:var(--p1);border:1px solid var(--b1);border-radius:2px;margin-bottom:10px}
+.export-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.export-title{font-family:var(--mono);font-size:10px;color:var(--t2);letter-spacing:.1em;text-transform:uppercase}
+.export-ctrls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.export-ctrls label{font-family:var(--mono);font-size:10px;color:var(--t2)}
+.export-ctrls select{font-family:var(--mono);font-size:10px;background:var(--p2);border:1px solid var(--b1);color:var(--text);padding:3px 6px;cursor:pointer;border-radius:2px}
+.prog-bar{height:3px;background:var(--b1);border-radius:1px;overflow:hidden;margin-top:6px;display:none}
+.prog-fill{height:100%;width:0%;background:var(--teal);transition:width .1s;border-radius:1px}
+
+/* STATUS */
+.sbar{display:flex;align-items:center;gap:7px;margin-left:auto}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--t3);flex-shrink:0}
+.sdot.live{background:#2ecc71;box-shadow:0 0 5px #2ecc71;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.stxt{font-family:var(--mono);font-size:9px;color:var(--t2);letter-spacing:.07em}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="hdr">
+  <div class="hdr-logo">Divine Monday <span>/ Travel Engine</span></div>
+  <span class="hdr-tag">v2.0 / MOTION SYSTEM</span>
+</header>
+
+<div class="upload" id="dz">
+  <input type="file" id="fi" accept="audio/*">
+  <span id="dzlbl">▸ drop audio file — or click to browse</span>
+</div>
+
+<div class="wf-wrap" id="wfwrap">
+  <canvas id="wfc"></canvas>
+  <div class="ph" id="ph"></div>
+  <div class="wf-lbl">OUTPUT</div>
+  <div class="wf-time" id="wft">—</div>
+</div>
+
+<div class="meters">
+  <div class="meter"><div class="meter-lbl">INPUT</div><div class="meter-bar"><div class="meter-fill" id="mI"></div></div></div>
+  <div class="meter"><div class="meter-lbl">OUTPUT</div><div class="meter-bar"><div class="meter-fill" id="mO"></div></div></div>
+</div>
+
+<div class="transport">
+  <button class="btn" id="playBtn" disabled>▶ PLAY</button>
+  <button class="btn" id="stopBtn" disabled>■ STOP</button>
+  <button class="btn" id="loopBtn" disabled>↺ LOOP</button>
+  <div class="tdiv"></div>
+  <button class="btn" id="tapBtn">TAP</button>
+  <span id="bpmD" style="font-family:var(--mono);font-size:10px;color:var(--t2);min-width:52px">— BPM</span>
+  <button class="btn" id="syncBtn">SYNC</button>
+  <div class="tdiv"></div>
+  <div class="sbar"><div class="sdot" id="sdot"></div><span class="stxt" id="stxt">NO FILE</span></div>
+</div>
+
+<div class="master">
+  <label>DRY/WET</label>
+  <input type="range" id="mMix" min="0" max="100" value="80">
+  <span class="mv" id="mMixV">80%</span>
+  <div class="tdiv" style="margin:0 4px"></div>
+  <label>VOLUME</label>
+  <input type="range" id="mVol" min="0" max="150" value="100">
+  <span class="mv" id="mVolV">100%</span>
+</div>
+
+<div class="presets">
+  <label>PRESET</label>
+  <select id="psel" class="psel"><option value="">— init —</option></select>
+  <input type="text" id="pname" class="pname" placeholder="name...">
+  <button class="btn" id="psave">SAVE</button>
+  <button class="btn" id="pload">LOAD</button>
+  <button class="btn" id="pdel">DEL</button>
+  <button class="btn teal" id="pexport">EXPORT JSON</button>
+  <button class="btn teal" id="pimport">IMPORT JSON</button>
+  <input type="file" id="pimpF" accept=".json" style="display:none">
+</div>
+
+<!-- MODULES -->
+<div class="modules">
+
+<!-- AUTO-PAN (TRAVEL) -->
+<div class="module m-pan" id="mod-pan">
+  <div class="mhdr"><span class="mtitle">Auto-Pan / Travel</span><button class="tog t-pan" id="tog-pan"></button></div>
+  <div class="motion-row" id="mm-pan">
+    <button class="mm-btn on" data-m="pan" data-v="fwd">FWD</button>
+    <button class="mm-btn" data-m="pan" data-v="bwd">BWD</button>
+    <button class="mm-btn" data-m="pan" data-v="fwdbwd">F+B</button>
+    <button class="mm-btn" data-m="pan" data-v="inv">INV</button>
+    <button class="mm-btn" data-m="pan" data-v="step12">1→2←</button>
+    <button class="mm-btn" data-m="pan" data-v="random">RND</button>
+  </div>
+  <div class="mviz"><canvas id="vc-pan"></canvas></div>
+  <div class="pr"><label>RATE</label><input type="range" data-m="pan" data-p="rate" min="0.02" max="12" step="0.02" value="0.8"><span class="pv" id="pv-pan-rate">0.8Hz</span></div>
+  <div class="pr"><label>WIDTH</label><input type="range" data-m="pan" data-p="width" min="0" max="100" step="1" value="85"><span class="pv" id="pv-pan-width">85%</span></div>
+  <div class="pr"><label>SHAPE</label><select data-m="pan" data-p="shape"><option value="sine" selected>sine</option><option value="triangle">triangle</option><option value="square">square</option><option value="sawtooth">saw</option></select></div>
+  <div class="pr"><label>OFFSET</label><input type="range" data-m="pan" data-p="offset" min="-100" max="100" step="1" value="0"><span class="pv" id="pv-pan-offset">C</span></div>
+  <div class="msec-title">RATE MODULATION (drift)</div>
+  <div class="pr"><label>RT MOD</label><input type="range" data-m="pan" data-p="rmod" min="0" max="100" step="1" value="30"><span class="pv" id="pv-pan-rmod">30%</span></div>
+  <div class="pr"><label>RT SPD</label><input type="range" data-m="pan" data-p="rspd" min="0.01" max="2" step="0.01" value="0.15"><span class="pv" id="pv-pan-rspd">0.15</span></div>
+  <div class="msec-title">3D ILLUSION</div>
+  <div class="pr"><label>DEPTH</label><input type="range" data-m="pan" data-p="depth3d" min="0" max="100" step="1" value="40"><span class="pv" id="pv-pan-depth3d">40%</span></div>
+  <div class="pr"><label>HF TILT</label><input type="range" data-m="pan" data-p="hftilt" min="0" max="100" step="1" value="30"><span class="pv" id="pv-pan-hftilt">30%</span></div>
+</div>
+
+<!-- PHASER -->
+<div class="module m-phaser" id="mod-phaser">
+  <div class="mhdr"><span class="mtitle">Phaser</span><button class="tog t-phaser" id="tog-phaser"></button></div>
+  <div class="motion-row" id="mm-phaser">
+    <button class="mm-btn on" data-m="phaser" data-v="fwd">FWD</button>
+    <button class="mm-btn" data-m="phaser" data-v="bwd">BWD</button>
+    <button class="mm-btn" data-m="phaser" data-v="fwdbwd">F+B</button>
+    <button class="mm-btn" data-m="phaser" data-v="inv">INV</button>
+    <button class="mm-btn" data-m="phaser" data-v="step12">1→2←</button>
+    <button class="mm-btn" data-m="phaser" data-v="random">RND</button>
+  </div>
+  <div class="mviz"><canvas id="vc-phaser"></canvas></div>
+  <div class="pr"><label>RATE</label><input type="range" data-m="phaser" data-p="rate" min="0.05" max="10" step="0.05" value="0.5"><span class="pv" id="pv-phaser-rate">0.5Hz</span></div>
+  <div class="pr"><label>DEPTH</label><input type="range" data-m="phaser" data-p="depth" min="0" max="100" step="1" value="80"><span class="pv" id="pv-phaser-depth">80%</span></div>
+  <div class="pr"><label>STAGES</label><select data-m="phaser" data-p="stages"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option></select></div>
+  <div class="pr"><label>FDBK</label><input type="range" data-m="phaser" data-p="feedback" min="0" max="95" step="1" value="55"><span class="pv" id="pv-phaser-feedback">55%</span></div>
+  <div class="pr"><label>BASE</label><input type="range" data-m="phaser" data-p="base" min="100" max="5000" step="10" value="800"><span class="pv" id="pv-phaser-base">800Hz</span></div>
+  <div class="msec-title">RATE MODULATION</div>
+  <div class="pr"><label>RT MOD</label><input type="range" data-m="phaser" data-p="rmod" min="0" max="100" step="1" value="25"><span class="pv" id="pv-phaser-rmod">25%</span></div>
+  <div class="pr"><label>RT SPD</label><input type="range" data-m="phaser" data-p="rspd" min="0.01" max="2" step="0.01" value="0.1"><span class="pv" id="pv-phaser-rspd">0.10</span></div>
+</div>
+
+<!-- FLANGER -->
+<div class="module m-flanger" id="mod-flanger">
+  <div class="mhdr"><span class="mtitle">Flanger</span><button class="tog t-flanger" id="tog-flanger"></button></div>
+  <div class="motion-row" id="mm-flanger">
+    <button class="mm-btn on" data-m="flanger" data-v="fwd">FWD</button>
+    <button class="mm-btn" data-m="flanger" data-v="bwd">BWD</button>
+    <button class="mm-btn" data-m="flanger" data-v="fwdbwd">F+B</button>
+    <button class="mm-btn" data-m="flanger" data-v="inv">INV</button>
+    <button class="mm-btn" data-m="flanger" data-v="step12">1→2←</button>
+    <button class="mm-btn" data-m="flanger" data-v="random">RND</button>
+  </div>
+  <div class="mviz"><canvas id="vc-flanger"></canvas></div>
+  <div class="pr"><label>RATE</label><input type="range" data-m="flanger" data-p="rate" min="0.02" max="4" step="0.02" value="0.3"><span class="pv" id="pv-flanger-rate">0.3Hz</span></div>
+  <div class="pr"><label>DEPTH</label><input type="range" data-m="flanger" data-p="depth" min="0" max="100" step="1" value="85"><span class="pv" id="pv-flanger-depth">85%</span></div>
+  <div class="pr"><label>DELAY</label><input type="range" data-m="flanger" data-p="delay" min="0.5" max="20" step="0.5" value="3"><span class="pv" id="pv-flanger-delay">3ms</span></div>
+  <div class="pr"><label>FDBK</label><input type="range" data-m="flanger" data-p="feedback" min="-95" max="95" step="1" value="65"><span class="pv" id="pv-flanger-feedback">65%</span></div>
+  <div class="pr"><label>SHAPE</label><select data-m="flanger" data-p="shape"><option value="sine" selected>sine</option><option value="triangle">triangle</option><option value="sawtooth">saw</option></select></div>
+  <div class="msec-title">RATE MODULATION</div>
+  <div class="pr"><label>RT MOD</label><input type="range" data-m="flanger" data-p="rmod" min="0" max="100" step="1" value="20"><span class="pv" id="pv-flanger-rmod">20%</span></div>
+  <div class="pr"><label>RT SPD</label><input type="range" data-m="flanger" data-p="rspd" min="0.01" max="2" step="0.01" value="0.08"><span class="pv" id="pv-flanger-rspd">0.08</span></div>
+</div>
+
+<!-- TREMOLO -->
+<div class="module m-tremolo" id="mod-tremolo">
+  <div class="mhdr"><span class="mtitle">Tremolo</span><button class="tog t-tremolo" id="tog-tremolo"></button></div>
+  <div class="motion-row" id="mm-tremolo">
+    <button class="mm-btn on" data-m="tremolo" data-v="fwd">FWD</button>
+    <button class="mm-btn" data-m="tremolo" data-v="bwd">BWD</button>
+    <button class="mm-btn" data-m="tremolo" data-v="fwdbwd">F+B</button>
+    <button class="mm-btn" data-m="tremolo" data-v="inv">INV</button>
+    <button class="mm-btn" data-m="tremolo" data-v="step12">1→2←</button>
+    <button class="mm-btn" data-m="tremolo" data-v="random">RND</button>
+  </div>
+  <div class="mviz"><canvas id="vc-tremolo"></canvas></div>
+  <div class="pr"><label>RATE</label><input type="range" data-m="tremolo" data-p="rate" min="0.1" max="30" step="0.1" value="4"><span class="pv" id="pv-tremolo-rate">4Hz</span></div>
+  <div class="pr"><label>DEPTH</label><input type="range" data-m="tremolo" data-p="depth" min="0" max="100" step="1" value="65"><span class="pv" id="pv-tremolo-depth">65%</span></div>
+  <div class="pr"><label>SHAPE</label><select data-m="tremolo" data-p="shape"><option value="sine" selected>sine</option><option value="triangle">triangle</option><option value="square">square</option><option value="sawtooth">saw</option></select></div>
+  <div class="pr"><label>STEREO</label><input type="range" data-m="tremolo" data-p="stereo" min="0" max="180" step="1" value="90"><span class="pv" id="pv-tremolo-stereo">90°</span></div>
+  <div class="msec-title">RATE MODULATION</div>
+  <div class="pr"><label>RT MOD</label><input type="range" data-m="tremolo" data-p="rmod" min="0" max="100" step="1" value="20"><span class="pv" id="pv-tremolo-rmod">20%</span></div>
+  <div class="pr"><label>RT SPD</label><input type="range" data-m="tremolo" data-p="rspd" min="0.01" max="2" step="0.01" value="0.12"><span class="pv" id="pv-tremolo-rspd">0.12</span></div>
+</div>
+
+<!-- RING MOD -->
+<div class="module m-ring" id="mod-ring">
+  <div class="mhdr"><span class="mtitle">Ring Mod</span><button class="tog t-ring" id="tog-ring"></button></div>
+  <div class="motion-row" id="mm-ring">
+    <button class="mm-btn on" data-m="ring" data-v="fwd">FWD</button>
+    <button class="mm-btn" data-m="ring" data-v="bwd">BWD</button>
+    <button class="mm-btn" data-m="ring" data-v="fwdbwd">F+B</button>
+    <button class="mm-btn" data-m="ring" data-v="inv">INV</button>
+    <button class="mm-btn" data-m="ring" data-v="step12">1→2←</button>
+    <button class="mm-btn" data-m="ring" data-v="random">RND</button>
+  </div>
+  <div class="mviz"><canvas id="vc-ring"></canvas></div>
+  <div class="pr"><label>FREQ</label><input type="range" data-m="ring" data-p="rate" min="20" max="2000" step="1" value="120"><span class="pv" id="pv-ring-rate">120Hz</span></div>
+  <div class="pr"><label>DEPTH</label><input type="range" data-m="ring" data-p="depth" min="0" max="100" step="1" value="50"><span class="pv" id="pv-ring-depth">50%</span></div>
+  <div class="pr"><label>SWEEP</label><input type="range" data-m="ring" data-p="sweep" min="0" max="100" step="1" value="30"><span class="pv" id="pv-ring-sweep">30%</span></div>
+  <div class="pr"><label>SW RT</label><input type="range" data-m="ring" data-p="swrate" min="0.05" max="4" step="0.05" value="0.5"><span class="pv" id="pv-ring-swrate">0.5Hz</span></div>
+  <div class="pr"><label>SHAPE</label><select data-m="ring" data-p="shape"><option value="sine" selected>sine</option><option value="square">square</option><option value="sawtooth">saw</option><option value="triangle">tri</option></select></div>
+  <div class="msec-title">RATE MODULATION</div>
+  <div class="pr"><label>RT MOD</label><input type="range" data-m="ring" data-p="rmod" min="0" max="100" step="1" value="25"><span class="pv" id="pv-ring-rmod">25%</span></div>
+  <div class="pr"><label>RT SPD</label><input type="range" data-m="ring" data-p="rspd" min="0.01" max="2" step="0.01" value="0.2"><span class="pv" id="pv-ring-rspd">0.20</span></div>
+</div>
+
+<!-- FILTER MOD — full width -->
+<div class="module m-filter" id="mod-filter">
+  <div class="mhdr"><span class="mtitle">Filter Mod</span><button class="tog t-filter" id="tog-filter"></button></div>
+  <div class="filter-cols">
+    <div>
+      <div class="motion-row" id="mm-filter">
+        <button class="mm-btn on" data-m="filter" data-v="fwd">FWD</button>
+        <button class="mm-btn" data-m="filter" data-v="bwd">BWD</button>
+        <button class="mm-btn" data-m="filter" data-v="fwdbwd">F+B</button>
+        <button class="mm-btn" data-m="filter" data-v="inv">INV</button>
+        <button class="mm-btn" data-m="filter" data-v="step12">1→2←</button>
+        <button class="mm-btn" data-m="filter" data-v="random">RND</button>
+      </div>
+      <div class="mviz"><canvas id="vc-filter"></canvas></div>
+      <div class="pr"><label>RATE</label><input type="range" data-m="filter" data-p="rate" min="0.02" max="10" step="0.02" value="0.6"><span class="pv" id="pv-filter-rate">0.6Hz</span></div>
+      <div class="pr"><label>DEPTH</label><input type="range" data-m="filter" data-p="depth" min="0" max="100" step="1" value="75"><span class="pv" id="pv-filter-depth">75%</span></div>
+      <div class="pr"><label>SHAPE</label><select data-m="filter" data-p="shape"><option value="sine" selected>sine</option><option value="triangle">tri</option><option value="sawtooth">saw</option><option value="square">square</option></select></div>
+    </div>
+    <div>
+      <div class="pr"><label>TYPE</label><select data-m="filter" data-p="type"><option value="lowpass" selected>low-pass</option><option value="highpass">high-pass</option><option value="bandpass">band-pass</option><option value="notch">notch</option></select></div>
+      <div class="pr"><label>FREQ</label><input type="range" data-m="filter" data-p="freq" min="40" max="12000" step="10" value="1200"><span class="pv" id="pv-filter-freq">1200Hz</span></div>
+      <div class="pr"><label>Q</label><input type="range" data-m="filter" data-p="Q" min="0.1" max="20" step="0.1" value="2"><span class="pv" id="pv-filter-Q">2.0</span></div>
+      <div class="pr"><label>GAIN</label><input type="range" data-m="filter" data-p="gain" min="-24" max="24" step="0.5" value="0"><span class="pv" id="pv-filter-gain">0dB</span></div>
+    </div>
+    <div>
+      <div class="msec-title" style="margin-top:0;padding-top:0;border:none">RATE MODULATION</div>
+      <div class="pr"><label>RT MOD</label><input type="range" data-m="filter" data-p="rmod" min="0" max="100" step="1" value="30"><span class="pv" id="pv-filter-rmod">30%</span></div>
+      <div class="pr"><label>RT SPD</label><input type="range" data-m="filter" data-p="rspd" min="0.01" max="2" step="0.01" value="0.1"><span class="pv" id="pv-filter-rspd">0.10</span></div>
+      <div class="pr"><label>2ND FQ</label><input type="range" data-m="filter" data-p="freq2" min="40" max="12000" step="10" value="3000"><span class="pv" id="pv-filter-freq2">3000Hz</span></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /modules -->
+
+<!-- EXPORT -->
+<div class="export">
+  <div class="export-hdr"><span class="export-title">WAV EXPORT — OFFLINE RENDER</span></div>
+  <div class="export-ctrls">
+    <label>SR</label>
+    <select id="exSR"><option value="44100">44100</option><option value="48000" selected>48000</option><option value="96000">96000</option></select>
+    <label>BITS</label>
+    <select id="exBits"><option value="16">16-bit</option><option value="24" selected>24-bit</option><option value="32">32-bit float</option></select>
+    <label>CH</label>
+    <select id="exCh"><option value="1">mono</option><option value="2" selected>stereo</option></select>
+    <button class="btn teal" id="exBtn" disabled>⬇ RENDER + EXPORT WAV</button>
+  </div>
+  <div class="prog-bar" id="exProg"><div class="prog-fill" id="exFill"></div></div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+'use strict';
+// ─── AUDIO CTX ─────────────────────────────────────────────────────────────
+const AC = window.AudioContext || window.webkitAudioContext;
+let ctx=null, audioBuf=null, srcNode=null;
+let isPlaying=false, isLooping=false, startTime=0, startOffset=0;
+let dryG, wetG, masterG, anIn, anOut;
+let envVal=0;
+
+// ─── MODULE STATE ──────────────────────────────────────────────────────────
+const MODS = ['pan','phaser','flanger','tremolo','ring','filter'];
+const MOD_COL = {pan:'#2a8fd4',phaser:'#8b6fc0',flanger:'#2eb87a',tremolo:'#d94040',ring:'#c060a0',filter:'#d4822a'};
+const modOn   = {pan:false,phaser:false,flanger:false,tremolo:false,ring:false,filter:false};
+const modMode = {pan:'fwd',phaser:'fwd',flanger:'fwd',tremolo:'fwd',ring:'fwd',filter:'fwd'};
+
+function gp(m,p){
+  const el=document.querySelector(`[data-m="${m}"][data-p="${p}"]`);
+  if(!el) return 0;
+  return el.tagName==='SELECT' ? el.value : parseFloat(el.value);
+}
+
+// ─── MOTION WAVEFORM GENERATOR ────────────────────────────────────────────
+// Returns a value -1..1 based on time, rate, mode, and an internal random state
+const rndState={};
+MODS.forEach(m=>rndState[m]={v:0,nxt:0,cur:0,spd:0});
+
+function motionVal(mod, t, rate) {
+  const mode = modMode[mod];
+  const phase = t * rate * Math.PI * 2;
+  if(mode==='fwd')    return Math.sin(phase);
+  if(mode==='bwd')    return -Math.sin(phase);
+  if(mode==='fwdbwd') return Math.sin(phase) * Math.cos(phase*0.5);
+  if(mode==='inv')    return -Math.sin(phase) * 0.7 + Math.sin(phase*2)*0.3;
+  if(mode==='step12'){
+    // 1 step forward (full period), 2 steps back (2x amplitude negative)
+    const p = (t*rate) % 3; // 3 unit cycle
+    if(p<1)  return p; // ramp up
+    if(p<2)  return 2-p-1;  // down
+    return (p-2)*-2+0; // 2 back
+  }
+  if(mode==='random'){
+    const rs=rndState[mod];
+    if(t>=rs.nxt){
+      rs.cur=rs.v;
+      rs.v=(Math.random()*2-1);
+      rs.nxt=t+(0.2+Math.random()*1.4/Math.max(0.1,rate));
+      rs.spd=1/(rs.nxt-t+0.001);
+    }
+    const frac=Math.min(1,(rs.nxt-t)*rs.spd);
+    // smooth interpolation
+    return rs.v + (rs.cur-rs.v)*frac*frac*(3-2*frac);
+  }
+  return Math.sin(phase);
+}
+
+// ─── RATE MODULATION (meta-LFO on rate itself) ────────────────────────────
+// Returns a modulated rate based on rmod and rspd params
+function modulatedRate(mod, t, baseRate) {
+  const rmod = gp(mod,'rmod')/100;
+  if(rmod===0) return baseRate;
+  const rspd = gp(mod,'rspd');
+  const lfo = Math.sin(t*rspd*Math.PI*2)*0.5+0.5; // 0..1
+  return baseRate * (1 - rmod*0.7 + rmod*lfo);
+}
+
+// ─── AUDIO INIT ───────────────────────────────────────────────────────────
+function initAudio(){
+  if(ctx) return;
+  ctx=new AC({sampleRate:48000});
+  dryG=ctx.createGain(); wetG=ctx.createGain();
+  masterG=ctx.createGain();
+  anIn=ctx.createAnalyser(); anIn.fftSize=2048;
+  anOut=ctx.createAnalyser(); anOut.fftSize=2048;
+  masterG.connect(anOut); masterG.connect(ctx.destination);
+  updateMix(); updateVol();
+}
+
+function updateMix(){
+  if(!ctx) return;
+  const v=parseInt(document.getElementById('mMix').value)/100;
+  dryG.gain.setTargetAtTime(1-v,ctx.currentTime,0.01);
+  wetG.gain.setTargetAtTime(v,ctx.currentTime,0.01);
+}
+function updateVol(){
+  if(!ctx) return;
+  masterG.gain.setTargetAtTime(parseInt(document.getElementById('mVol').value)/100,ctx.currentTime,0.01);
+}
+
+// ─── ENVELOPE FOLLOWER ────────────────────────────────────────────────────
+let envSP=null;
+function makeEnvFollower(node){
+  const sp=ctx.createScriptProcessor(512,1,1);
+  let env=0;
+  sp.onaudioprocess=e=>{
+    const d=e.inputBuffer.getChannelData(0);
+    let rms=0; for(let i=0;i<d.length;i++) rms+=d[i]*d[i];
+    rms=Math.sqrt(rms/d.length);
+    env+=rms>env?(rms-env)*0.05:(rms-env)*0.12;
+    envVal=Math.min(1,env*3);
+    e.outputBuffer.getChannelData(0).set(d);
+  };
+  node.connect(sp); sp.connect(ctx.createGain());
+  return sp;
+}
+
+// ─── CHAIN BUILDER ────────────────────────────────────────────────────────
+let liveChain=[];
+let motionRAF=null;
+
+function buildChain(){
+  const chain=[];
+
+  if(modOn.filter){
+    const f=ctx.createBiquadFilter();
+    f.type=gp('filter','type'); f.frequency.value=gp('filter','freq');
+    f.Q.value=gp('filter','Q'); f.gain.value=gp('filter','gain');
+    const f2=ctx.createBiquadFilter(); f2.type='highshelf';
+    f2.frequency.value=gp('filter','freq2'); f2.gain.value=-4;
+    f.connect(f2);
+    chain.push({type:'filter',in:f,out:f2,f,f2});
+  }
+
+  if(modOn.phaser){
+    const n=parseInt(gp('phaser','stages'))||4;
+    const aps=[];
+    for(let i=0;i<n;i++){
+      const ap=ctx.createBiquadFilter(); ap.type='allpass';
+      ap.frequency.value=gp('phaser','base')+i*500; ap.Q.value=8+i*2;
+      aps.push(ap); if(i>0) aps[i-1].connect(ap);
+    }
+    const fb=ctx.createGain(); fb.gain.value=gp('phaser','feedback')/100*0.95;
+    aps[n-1].connect(fb); fb.connect(aps[0]);
+    chain.push({type:'phaser',in:aps[0],out:aps[n-1],aps,fb});
+  }
+
+  if(modOn.flanger){
+    const bd=gp('flanger','delay')/1000;
+    const dl=ctx.createDelay(0.1); dl.delayTime.value=bd;
+    const fb=ctx.createGain(); fb.gain.value=gp('flanger','feedback')/100*0.95;
+    dl.connect(fb); fb.connect(dl);
+    chain.push({type:'flanger',in:dl,out:dl,dl,fb,baseDelay:bd});
+  }
+
+  if(modOn.ring){
+    const osc=ctx.createOscillator();
+    osc.type=gp('ring','shape')||'sine';
+    osc.frequency.value=gp('ring','rate');
+    const depth=gp('ring','depth')/100;
+    const dryR=ctx.createGain(); dryR.gain.value=1-depth;
+    const wetR=ctx.createGain(); wetR.gain.value=depth;
+    const modG=ctx.createGain(); modG.gain.value=0;
+    osc.connect(modG.gain); osc.start();
+    const mrg=ctx.createGain();
+    dryR.connect(mrg); wetR.connect(mrg);
+    chain.push({type:'ring',in:dryR,out:mrg,osc,modG,dryR,wetR,
+      _extra:(inputNode)=>{inputNode.connect(wetR); modG.connect(wetR.gain);}
+    });
+  }
+
+  if(modOn.tremolo){
+    // Stereo tremolo via splitter → two gain nodes with phase offset → merger
+    const split=ctx.createChannelSplitter(2);
+    const gL=ctx.createGain(); gL.gain.value=1;
+    const gR=ctx.createGain(); gR.gain.value=1;
+    const merge=ctx.createChannelMerger(2);
+    split.connect(gL,0); split.connect(gR,1);
+    gL.connect(merge,0,0); gR.connect(merge,0,1);
+    chain.push({type:'tremolo',in:split,out:merge,gL,gR});
+  }
+
+  if(modOn.pan){
+    // 3D pan: StereoPanner + micro-delay for depth illusion + high-shelf for HF tilt
+    const panner=ctx.createStereoPanner();
+    panner.pan.value=gp('pan','offset')/100;
+    const microDL=ctx.createDelay(0.05);
+    microDL.delayTime.value=0.002;
+    const hfFilt=ctx.createBiquadFilter();
+    hfFilt.type='highshelf';
+    hfFilt.frequency.value=4000;
+    hfFilt.gain.value=0;
+    panner.connect(microDL); microDL.connect(hfFilt);
+    chain.push({type:'pan',in:panner,out:hfFilt,panner,microDL,hfFilt});
+  }
+
+  return chain;
+}
+
+// ─── LIVE MOTION UPDATE LOOP ──────────────────────────────────────────────
+// This is the core of the travel system — runs every frame, modulates everything
+function startMotion(chain){
+  let lastT=0;
+  function tick(){
+    if(!isPlaying){return;}
+    motionRAF=requestAnimationFrame(tick);
+    const t=ctx.currentTime;
+    if(t===lastT) return; lastT=t;
+    const now=t;
+
+    chain.forEach(link=>{
+      const m=link.type;
+      const baseRate=parseFloat(gp(m,'rate'))||1;
+      const rate=modulatedRate(m,t,baseRate);
+      const mv=motionVal(m,t,rate); // -1..1
+
+      if(m==='pan'){
+        const width=gp('pan','width')/100;
+        const offset=gp('pan','offset')/100;
+        const depth3d=gp('pan','depth3d')/100;
+        const hftilt=gp('pan','hftilt')/100;
+        const panVal=Math.max(-1,Math.min(1, offset + mv*width));
+        link.panner.pan.setTargetAtTime(panVal,now,0.008);
+        // 3D depth: micro-delay simulates front/back (closer=more dry, less delay)
+        const depthPos=(mv+1)*0.5; // 0..1
+        link.microDL.delayTime.setTargetAtTime(depthPos*depth3d*0.012,now,0.015);
+        // HF tilt: objects "in front" have more HF
+        link.hfFilt.gain.setTargetAtTime((1-depthPos)*hftilt*-8,now,0.015);
+      }
+
+      if(m==='phaser'){
+        const base=gp('phaser','base');
+        const depth=gp('phaser','depth')/100;
+        const swing=base*depth*1.8;
+        link.aps.forEach((ap,i)=>{
+          const freq=base+i*500+(mv*swing);
+          ap.frequency.setTargetAtTime(Math.max(40,Math.min(18000,freq)),now,0.005);
+        });
+      }
+
+      if(m==='flanger'){
+        const bd=link.baseDelay;
+        const depth=gp('flanger','depth')/100;
+        // mv oscillates delay time — this creates the metallic comb sweep
+        const dlTime=bd + mv*bd*depth*0.95;
+        link.dl.delayTime.setTargetAtTime(Math.max(0.0001,dlTime),now,0.003);
+        // Also modulate feedback for extra movement
+        const fb=gp('flanger','feedback')/100;
+        const fbMod=fb*(0.7+Math.abs(mv)*0.25);
+        link.fb.gain.setTargetAtTime(Math.min(0.95,fbMod),now,0.005);
+      }
+
+      if(m==='tremolo'){
+        const depth=gp('tremolo','depth')/100;
+        const stereoPhase=gp('tremolo','stereo')*Math.PI/180;
+        // Left channel
+        const mvL=motionVal(m,t,rate);
+        const gainL=1 - depth*(mvL*0.5+0.5);
+        // Right channel with phase offset
+        const mvR=motionVal(m,t+stereoPhase/(rate*Math.PI*2),rate);
+        const gainR=1 - depth*(mvR*0.5+0.5);
+        link.gL.gain.setTargetAtTime(Math.max(0,gainL),now,0.004);
+        link.gR.gain.setTargetAtTime(Math.max(0,gainR),now,0.004);
+      }
+
+      if(m==='ring'){
+        const baseF=gp('ring','rate');
+        const sweep=gp('ring','sweep')/100;
+        const swRate=gp('ring','swrate');
+        const swMv=motionVal(m,t,swRate);
+        const freq=baseF+swMv*baseF*sweep*2;
+        link.osc.frequency.setTargetAtTime(Math.max(1,freq),now,0.005);
+      }
+
+      if(m==='filter'){
+        const base=gp('filter','freq');
+        const depth=gp('filter','depth')/100;
+        const freq=base + mv*base*depth*2.5;
+        link.f.frequency.setTargetAtTime(Math.max(40,Math.min(18000,freq)),now,0.005);
+      }
+    });
+  }
+  motionRAF=requestAnimationFrame(tick);
+}
+
+// ─── PLAYBACK ─────────────────────────────────────────────────────────────
+function startPlay(offset){
+  if(!ctx||!audioBuf) return;
+  stopPlay(false);
+  const src=ctx.createBufferSource();
+  src.buffer=audioBuf; src.loop=isLooping;
+  src.onended=()=>{ if(!isLooping&&isPlaying){isPlaying=false;startOffset=0;updateTransUI();}};
+
+  // Envelope follower on input
+  const envIn=ctx.createGain();
+  src.connect(envIn);
+  if(envSP){try{envSP.disconnect();}catch(e){}}
+  envSP=makeEnvFollower(envIn);
+
+  // Dry
+  src.connect(dryG); dryG.connect(masterG);
+  src.connect(anIn);
+
+  // Wet: build chain
+  liveChain=buildChain();
+  if(liveChain.length>0){
+    let prev=ctx.createGain(); src.connect(prev);
+    liveChain.forEach(link=>{
+      if(link._extra) link._extra(prev);
+      prev.connect(link.in); prev=link.out;
+    });
+    prev.connect(wetG);
+  } else {
+    src.connect(wetG);
+  }
+  wetG.connect(masterG);
+
+  src.start(0,offset||0);
+  srcNode=src;
+  startTime=ctx.currentTime-(offset||0);
+  isPlaying=true;
+  startMotion(liveChain);
+  updateTransUI();
+  animViz();
+}
+
+function stopPlay(reset){
+  if(motionRAF){cancelAnimationFrame(motionRAF);motionRAF=null;}
+  liveChain.forEach(l=>{if(l.osc){try{l.osc.stop();}catch(e){}}});
+  liveChain=[];
+  if(srcNode){try{srcNode.stop();}catch(e){} srcNode=null;}
+  if(reset!==false) startOffset=0;
+  isPlaying=false;
+  updateTransUI();
+}
+
+function updateTransUI(){
+  const pb=document.getElementById('playBtn');
+  pb.textContent=isPlaying?'‖ PAUSE':'▶ PLAY';
+  pb.classList.toggle('play-on',isPlaying);
+  document.getElementById('sdot').className='sdot'+(isPlaying?' live':'');
+  document.getElementById('stxt').textContent=isPlaying?'MOTION ACTIVE':(audioBuf?'LOADED — READY':'NO FILE');
+}
+
+// ─── VIZ ──────────────────────────────────────────────────────────────────
+let vizRAF=null;
+function animViz(){
+  if(vizRAF) cancelAnimationFrame(vizRAF);
+  const wfc=document.getElementById('wfc');
+  const wrap=document.getElementById('wfwrap');
+  const W=wrap.offsetWidth||700,H=60;
+  wfc.width=W; wfc.height=H;
+  const arr=new Float32Array(anOut.fftSize);
+  function frame(){
+    if(!isPlaying) return;
+    vizRAF=requestAnimationFrame(frame);
+    const el=ctx.currentTime-startTime;
+    const pct=Math.min(1,el/audioBuf.duration);
+    document.getElementById('ph').style.left=(pct*W)+'px';
+    document.getElementById('wft').textContent=el.toFixed(1)+'s / '+audioBuf.duration.toFixed(1)+'s';
+    // meters
+    const a1=new Float32Array(anIn.fftSize),a2=new Float32Array(anOut.fftSize);
+    anIn.getFloatTimeDomainData(a1); anOut.getFloatTimeDomainData(a2);
+    let r1=0,r2=0;
+    for(let i=0;i<a1.length;i++){r1+=a1[i]*a1[i];r2+=a2[i]*a2[i];}
+    document.getElementById('mI').style.width=Math.min(100,Math.sqrt(r1/a1.length)*350)+'%';
+    document.getElementById('mO').style.width=Math.min(100,Math.sqrt(r2/a2.length)*350)+'%';
+    // waveform
+    anOut.getFloatTimeDomainData(arr);
+    const c=wfc.getContext('2d');
+    c.clearRect(0,0,W,H);
+    c.strokeStyle='#c8a84b'; c.lineWidth=1.2; c.beginPath();
+    for(let i=0;i<arr.length;i++){
+      const x=i/arr.length*W, y=(1+arr[i])*H/2;
+      i===0?c.moveTo(x,y):c.lineTo(x,y);
+    }
+    c.stroke();
+  }
+  frame();
+}
+
+function drawStaticWave(buf){
+  const wfc=document.getElementById('wfc');
+  const W=document.getElementById('wfwrap').offsetWidth||700,H=60;
+  wfc.width=W; wfc.height=H;
+  const d=buf.getChannelData(0);
+  const step=Math.max(1,Math.floor(d.length/W));
+  const c=wfc.getContext('2d');
+  c.clearRect(0,0,W,H);
+  c.strokeStyle='#4a3a18'; c.lineWidth=1;
+  c.beginPath();
+  for(let i=0;i<W;i++){
+    let mx=0;
+    for(let j=0;j<step;j++) mx=Math.max(mx,Math.abs(d[i*step+j]||0));
+    c.moveTo(i,H/2-mx*H/2); c.lineTo(i,H/2+mx*H/2);
+  }
+  c.stroke();
+}
+
+// ─── MODULE MOTION VIZ (always running) ───────────────────────────────────
+(function animMotionViz(){
+  const t=performance.now()/1000;
+  MODS.forEach(m=>{
+    const canvas=document.getElementById('vc-'+m);
+    if(!canvas) return;
+    const W=canvas.parentElement.offsetWidth||140,H=22;
+    if(canvas.width!==W){canvas.width=W;canvas.height=H;}
+    const c=canvas.getContext('2d');
+    c.clearRect(0,0,W,H);
+    const rate=parseFloat(gp(m,'rate'))||1;
+    const modRate=modulatedRate(m,t,rate);
+    const col=modOn[m]?(MOD_COL[m]||'#c8a84b'):'#252525';
+    c.strokeStyle=col; c.lineWidth=1.2; c.beginPath();
+    for(let i=0;i<W;i++){
+      const nt=t+i/W*(3/modRate);
+      const v=motionVal(m,nt,modRate);
+      const y=H/2-v*(H/2-2);
+      i===0?c.moveTo(i,y):c.lineTo(i,y);
+    }
+    c.stroke();
+    // envVal dot
+    if(modOn[m]){
+      const ev=envVal*(H/2-3);
+      c.fillStyle=col+'88';
+      c.fillRect(W-4,H/2-ev,3,ev*2);
+    }
+  });
+  requestAnimationFrame(animMotionViz);
+})();
+
+// ─── FILE LOAD ────────────────────────────────────────────────────────────
+function loadFile(file){
+  if(!ctx) initAudio();
+  const r=new FileReader();
+  r.onload=e=>{
+    ctx.decodeAudioData(e.target.result.slice(0)).then(buf=>{
+      audioBuf=buf; stopPlay();
+      drawStaticWave(buf);
+      document.getElementById('dz').classList.add('ok');
+      document.getElementById('dzlbl').textContent=`✓  ${file.name}  —  ${buf.duration.toFixed(2)}s  |  ${buf.numberOfChannels}ch  |  ${buf.sampleRate}Hz`;
+      ['playBtn','stopBtn','loopBtn','exBtn'].forEach(id=>document.getElementById(id).disabled=false);
+      document.getElementById('stxt').textContent='LOADED — READY';
+      document.getElementById('wft').textContent='0.0s / '+buf.duration.toFixed(1)+'s';
+    }).catch(()=>{document.getElementById('dzlbl').textContent='⚠  decode failed — try WAV or MP3';});
+  };
+  r.readAsArrayBuffer(file);
+}
+
+const dz=document.getElementById('dz');
+dz.addEventListener('click',()=>document.getElementById('fi').click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);});
+document.getElementById('fi').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);});
+
+document.getElementById('wfwrap').addEventListener('click',e=>{
+  if(!audioBuf) return;
+  const r=e.currentTarget.getBoundingClientRect();
+  const off=(e.clientX-r.left)/r.width*audioBuf.duration;
+  if(isPlaying) startPlay(off); else startOffset=off;
+});
+
+// ─── TRANSPORT ────────────────────────────────────────────────────────────
+document.getElementById('playBtn').addEventListener('click',()=>{
+  if(!ctx) initAudio();
+  if(isPlaying){startOffset=ctx.currentTime-startTime;stopPlay(false);}
+  else startPlay(startOffset);
+});
+document.getElementById('stopBtn').addEventListener('click',()=>stopPlay(true));
+document.getElementById('loopBtn').addEventListener('click',function(){
+  isLooping=!isLooping;
+  this.classList.toggle('on',isLooping);
+  this.textContent=isLooping?'↺ LOOP ON':'↺ LOOP';
+  if(srcNode) srcNode.loop=isLooping;
+});
+
+// ─── MODULE TOGGLES ───────────────────────────────────────────────────────
+MODS.forEach(m=>{
+  const tog=document.getElementById('tog-'+m);
+  if(!tog) return;
+  tog.addEventListener('click',function(){
+    modOn[m]=!modOn[m];
+    this.classList.toggle('on',modOn[m]);
+    document.getElementById('mod-'+m).classList.toggle('on',modOn[m]);
+    if(isPlaying){const off=ctx.currentTime-startTime;startPlay(off);}
+  });
+});
+
+// ─── MOTION MODE BUTTONS ──────────────────────────────────────────────────
+document.querySelectorAll('.mm-btn').forEach(btn=>{
+  btn.addEventListener('click',function(){
+    const m=this.dataset.m,v=this.dataset.v;
+    modMode[m]=v;
+    document.querySelectorAll(`.mm-btn[data-m="${m}"]`).forEach(b=>b.classList.remove('on'));
+    this.classList.add('on');
+  });
+});
+
+// ─── PARAM LABELS ─────────────────────────────────────────────────────────
+const FMT={
+  rate:v=>(parseFloat(v)<20?parseFloat(v).toFixed(2):Math.round(v))+'Hz',
+  depth:v=>v+'%',width:v=>v+'%',stages:v=>v,feedback:v=>v+'%',
+  base:v=>v+'Hz',offset:v=>parseInt(v)===0?'C':v,
+  rmod:v=>v+'%',rspd:v=>parseFloat(v).toFixed(2),
+  depth3d:v=>v+'%',hftilt:v=>v+'%',
+  delay:v=>v+'ms',shape:v=>v,stereo:v=>v+'°',
+  sweep:v=>v+'%',swrate:v=>v+'Hz',
+  type:v=>v,freq:v=>v+'Hz',Q:v=>parseFloat(v).toFixed(1),
+  gain:v=>v+'dB',freq2:v=>v+'Hz',
+};
+document.querySelectorAll('[data-m][data-p]').forEach(el=>{
+  if(el.tagName==='SELECT') return;
+  const m=el.dataset.m,p=el.dataset.p;
+  const out=document.getElementById(`pv-${m}-${p}`);
+  if(!out) return;
+  el.addEventListener('input',()=>{
+    out.textContent=(FMT[p]?FMT[p](el.value):el.value);
+  });
+});
+document.getElementById('mMix').addEventListener('input',function(){
+  document.getElementById('mMixV').textContent=this.value+'%'; updateMix();
+});
+document.getElementById('mVol').addEventListener('input',function(){
+  document.getElementById('mVolV').textContent=this.value+'%'; updateVol();
+});
+
+// ─── TAP TEMPO ────────────────────────────────────────────────────────────
+let taps=[], bpmVal=120;
+document.getElementById('tapBtn').addEventListener('click',()=>{
+  const now=performance.now(); taps.push(now);
+  if(taps.length>8) taps.shift();
+  if(taps.length>=2){
+    const ints=[]; for(let i=1;i<taps.length;i++) ints.push(taps[i]-taps[i-1]);
+    bpmVal=Math.round(60000/(ints.reduce((a,b)=>a+b)/ints.length));
+    document.getElementById('bpmD').textContent=bpmVal+' BPM';
+  } else {
+    document.getElementById('bpmD').textContent='...';
+  }
+});
+document.getElementById('syncBtn').addEventListener('click',function(){
+  if(bpmVal<10) return;
+  const beatHz=bpmVal/60;
+  MODS.forEach(m=>{
+    const el=document.querySelector(`[data-m="${m}"][data-p="rate"]`);
+    const pv=document.getElementById(`pv-${m}-rate`);
+    if(!el||el.tagName==='SELECT') return;
+    const synced=Math.max(parseFloat(el.min),Math.min(parseFloat(el.max),beatHz/4));
+    el.value=synced.toFixed(2);
+    if(pv) pv.textContent=(FMT.rate||String)(el.value);
+  });
+  this.classList.add('on'); setTimeout(()=>this.classList.remove('on'),300);
+});
+
+// ─── PRESETS ─────────────────────────────────────────────────────────────
+let presets={};
+const FACTORY={
+  'Full Travel':{
+    on:{pan:true,phaser:true,flanger:false,tremolo:false,ring:false,filter:true},
+    mode:{pan:'fwdbwd',phaser:'fwd',filter:'fwd'},
+    p:{'pan-rate':0.6,'pan-width':90,'pan-depth3d':60,'pan-hftilt':50,'pan-rmod':40,
+       'phaser-rate':0.4,'phaser-depth':85,'phaser-rmod':30,
+       'filter-rate':0.25,'filter-depth':70,'filter-rmod':25}
+  },
+  'Random Drift':{
+    on:{pan:true,phaser:false,flanger:true,tremolo:false,ring:false,filter:true},
+    mode:{pan:'random',flanger:'random',filter:'random'},
+    p:{'pan-rate':1.2,'pan-width':80,'pan-rmod':60,'pan-rspd':0.2,
+       'flanger-rate':0.5,'flanger-depth':80,'flanger-rmod':50,
+       'filter-rate':0.8,'filter-depth':80,'filter-rmod':55}
+  },
+  '1 Fwd 2 Back':{
+    on:{pan:true,phaser:true,flanger:false,tremolo:true,ring:false,filter:false},
+    mode:{pan:'step12',phaser:'step12',tremolo:'step12'},
+    p:{'pan-rate':0.5,'pan-width':95,'tremolo-rate':2,'tremolo-stereo':120,
+       'phaser-rate':0.5,'phaser-depth':90}
+  },
+  'Inverted World':{
+    on:{pan:true,phaser:true,flanger:true,tremolo:false,ring:true,filter:false},
+    mode:{pan:'inv',phaser:'inv',flanger:'inv',ring:'inv'},
+    p:{'pan-rate':0.7,'flanger-rate':0.4,'phaser-rate':0.3,'ring-rate':180,'ring-sweep':50}
+  },
+  'Deep Acid Travel':{
+    on:{pan:false,phaser:false,flanger:false,tremolo:false,ring:false,filter:true},
+    mode:{filter:'fwdbwd'},
+    p:{'filter-rate':0.8,'filter-depth':90,'filter-Q':10,'filter-type':'bandpass',
+       'filter-rmod':60,'filter-rspd':0.3,'filter-freq':500}
+  },
+  'All Motion':{
+    on:{pan:true,phaser:true,flanger:true,tremolo:true,ring:true,filter:true},
+    mode:{pan:'fwdbwd',phaser:'random',flanger:'fwd',tremolo:'step12',ring:'inv',filter:'random'},
+    p:{'pan-rate':0.6,'phaser-rate':0.4,'flanger-rate':0.3,'tremolo-rate':5,'tremolo-stereo':90,'ring-rate':100,'filter-rate':0.5}
+  }
+};
+Object.assign(presets,FACTORY);
+
+function addPOpt(name){
+  const s=document.getElementById('psel');
+  if([...s.options].some(o=>o.value===name)) return;
+  const o=document.createElement('option'); o.value=o.textContent=name; s.appendChild(o);
+}
+Object.keys(presets).forEach(addPOpt);
+
+function applyPreset(p){
+  if(!p) return;
+  MODS.forEach(m=>{
+    const on=p.on&&p.on[m];
+    modOn[m]=!!on;
+    const tog=document.getElementById('tog-'+m);
+    const modEl=document.getElementById('mod-'+m);
+    if(tog) tog.classList.toggle('on',!!on);
+    if(modEl) modEl.classList.toggle('on',!!on);
+    if(p.mode&&p.mode[m]){
+      modMode[m]=p.mode[m];
+      document.querySelectorAll(`.mm-btn[data-m="${m}"]`).forEach(b=>{
+        b.classList.toggle('on',b.dataset.v===p.mode[m]);
+      });
+    }
+  });
+  if(p.p){
+    Object.entries(p.p).forEach(([k,v])=>{
+      const [m,...pp]=k.split('-'); const pn=pp.join('-');
+      const el=document.querySelector(`[data-m="${m}"][data-p="${pn}"]`);
+      if(!el) return;
+      el.value=v;
+      const pv=document.getElementById(`pv-${m}-${pn}`);
+      if(pv) pv.textContent=(FMT[pn]?FMT[pn](v):v);
+    });
+  }
+  if(isPlaying) startPlay(ctx.currentTime-startTime);
+}
+
+document.getElementById('psave').addEventListener('click',()=>{
+  const name=document.getElementById('pname').value.trim()||'Preset '+(Object.keys(presets).length+1);
+  const p={on:{},mode:{},p:{}};
+  MODS.forEach(m=>{p.on[m]=modOn[m];p.mode[m]=modMode[m];});
+  document.querySelectorAll('[data-m][data-p]').forEach(el=>{
+    p.p[`${el.dataset.m}-${el.dataset.p}`]=el.tagName==='SELECT'?el.value:parseFloat(el.value);
+  });
+  presets[name]=p; addPOpt(name);
+  document.getElementById('psel').value=name;
+  document.getElementById('pname').value='';
+});
+document.getElementById('pload').addEventListener('click',()=>{
+  const n=document.getElementById('psel').value;
+  if(presets[n]) applyPreset(presets[n]);
+});
+document.getElementById('pdel').addEventListener('click',()=>{
+  const n=document.getElementById('psel').value;
+  if(!n||FACTORY[n]) return;
+  delete presets[n];
+  const s=document.getElementById('psel');
+  [...s.options].forEach(o=>{if(o.value===n)o.remove();});
+});
+document.getElementById('pexport').addEventListener('click',()=>{
+  const b=new Blob([JSON.stringify(presets,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b);
+  a.download='dm-travel-presets.json'; a.click();
+});
+document.getElementById('pimport').addEventListener('click',()=>document.getElementById('pimpF').click());
+document.getElementById('pimpF').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{const imp=JSON.parse(ev.target.result);Object.assign(presets,imp);Object.keys(imp).forEach(addPOpt);}
+    catch(err){alert('Invalid JSON');}
+  };
+  r.readAsText(f);
+});
+
+// ─── WAV EXPORT (OFFLINE RENDER) ──────────────────────────────────────────
+document.getElementById('exBtn').addEventListener('click',async()=>{
+  if(!audioBuf) return;
+  const btn=document.getElementById('exBtn');
+  btn.textContent='⏳ RENDERING...'; btn.disabled=true;
+  const pb=document.getElementById('exProg'),pf=document.getElementById('exFill');
+  pb.style.display='block'; pf.style.width='0%';
+
+  const sr=parseInt(document.getElementById('exSR').value);
+  const bits=parseInt(document.getElementById('exBits').value);
+  const ch=parseInt(document.getElementById('exCh').value);
+
+  const offCtx=new OfflineAudioContext(ch,Math.ceil(audioBuf.duration*sr),sr);
+  const src=offCtx.createBufferSource(); src.buffer=audioBuf;
+  const dG=offCtx.createGain(),wG=offCtx.createGain(),mG=offCtx.createGain();
+  const mix=parseInt(document.getElementById('mMix').value)/100;
+  dG.gain.value=1-mix; wG.gain.value=mix;
+  mG.gain.value=parseInt(document.getElementById('mVol').value)/100;
+  mG.connect(offCtx.destination);
+  src.connect(dG); dG.connect(mG);
+
+  // Build offline chain (static snapshot of current settings)
+  function buildOffline(octx){
+    const chain=[];
+    if(modOn.filter){
+      const f=octx.createBiquadFilter();
+      f.type=gp('filter','type');f.frequency.value=gp('filter','freq');
+      f.Q.value=gp('filter','Q');f.gain.value=gp('filter','gain');
+      const f2=octx.createBiquadFilter();f2.type='highshelf';
+      f2.frequency.value=gp('filter','freq2');f2.gain.value=-4;
+      f.connect(f2);
+      // Automate with motion
+      const base=gp('filter','freq'),depth=gp('filter','depth')/100;
+      const rate=gp('filter','rate'),dur=audioBuf.duration;
+      f.frequency.cancelScheduledValues(0);
+      for(let t=0;t<dur;t+=0.02){
+        const r2=modulatedRate('filter',t,rate);
+        const mv=motionVal('filter',t,r2);
+        const freq=base+mv*base*depth*2.5;
+        f.frequency.setValueAtTime(Math.max(40,Math.min(18000,freq)),t);
+      }
+      chain.push({in:f,out:f2});
+    }
+    if(modOn.phaser){
+      const n=parseInt(gp('phaser','stages'))||4;
+      const aps=[];
+      for(let i=0;i<n;i++){
+        const ap=octx.createBiquadFilter();ap.type='allpass';
+        ap.frequency.value=gp('phaser','base')+i*500;ap.Q.value=8+i*2;
+        aps.push(ap);if(i>0)aps[i-1].connect(ap);
+      }
+      const fb=octx.createGain();fb.gain.value=gp('phaser','feedback')/100*0.95;
+      aps[n-1].connect(fb);fb.connect(aps[0]);
+      const base=gp('phaser','base'),depth=gp('phaser','depth')/100;
+      const rate=gp('phaser','rate'),dur=audioBuf.duration;
+      for(let t=0;t<dur;t+=0.02){
+        const r2=modulatedRate('phaser',t,rate);
+        const mv=motionVal('phaser',t,r2);
+        aps.forEach((ap,i)=>{
+          const freq=base+i*500+mv*base*depth*1.8;
+          ap.frequency.setValueAtTime(Math.max(40,Math.min(18000,freq)),t);
+        });
+      }
+      chain.push({in:aps[0],out:aps[n-1]});
+    }
+    if(modOn.flanger){
+      const bd=gp('flanger','delay')/1000;
+      const dl=octx.createDelay(0.1);dl.delayTime.value=bd;
+      const fb=octx.createGain();fb.gain.value=gp('flanger','feedback')/100*0.95;
+      dl.connect(fb);fb.connect(dl);
+      const depth=gp('flanger','depth')/100,rate=gp('flanger','rate'),dur=audioBuf.duration;
+      for(let t=0;t<dur;t+=0.02){
+        const r2=modulatedRate('flanger',t,rate);
+        const mv=motionVal('flanger',t,r2);
+        const dlT=bd+mv*bd*depth*0.95;
+        dl.delayTime.setValueAtTime(Math.max(0.0001,dlT),t);
+      }
+      chain.push({in:dl,out:dl});
+    }
+    if(modOn.tremolo){
+      const split=octx.createChannelSplitter(2);
+      const gL=octx.createGain();gL.gain.value=1;
+      const gR=octx.createGain();gR.gain.value=1;
+      const merge=octx.createChannelMerger(2);
+      split.connect(gL,0);split.connect(gR,1);
+      gL.connect(merge,0,0);gR.connect(merge,0,1);
+      const depth=gp('tremolo','depth')/100,rate=gp('tremolo','rate');
+      const sp=gp('tremolo','stereo')*Math.PI/180,dur=audioBuf.duration;
+      for(let t=0;t<dur;t+=0.02){
+        const r2=modulatedRate('tremolo',t,rate);
+        const mvL=motionVal('tremolo',t,r2);
+        const mvR=motionVal('tremolo',t+sp/(r2*Math.PI*2),r2);
+        gL.gain.setValueAtTime(Math.max(0,1-depth*(mvL*.5+.5)),t);
+        gR.gain.setValueAtTime(Math.max(0,1-depth*(mvR*.5+.5)),t);
+      }
+      chain.push({in:split,out:merge});
+    }
+    if(modOn.pan){
+      const panner=octx.createStereoPanner();
+      const mdl=octx.createDelay(0.05);mdl.delayTime.value=0.002;
+      const hf=octx.createBiquadFilter();hf.type='highshelf';hf.frequency.value=4000;hf.gain.value=0;
+      panner.connect(mdl);mdl.connect(hf);
+      const width=gp('pan','width')/100,offset=gp('pan','offset')/100;
+      const depth3d=gp('pan','depth3d')/100,hftilt=gp('pan','hftilt')/100;
+      const rate=gp('pan','rate'),dur=audioBuf.duration;
+      for(let t=0;t<dur;t+=0.02){
+        const r2=modulatedRate('pan',t,rate);
+        const mv=motionVal('pan',t,r2);
+        panner.pan.setValueAtTime(Math.max(-1,Math.min(1,offset+mv*width)),t);
+        const dp=(mv+1)*0.5;
+        mdl.delayTime.setValueAtTime(dp*depth3d*0.012,t);
+        hf.gain.setValueAtTime((1-dp)*hftilt*-8,t);
+      }
+      chain.push({in:panner,out:hf});
+    }
+    return chain;
+  }
+
+  const offChain=buildOffline(offCtx);
+  if(offChain.length>0){
+    let prev=offCtx.createGain();src.connect(prev);
+    offChain.forEach(l=>{prev.connect(l.in);prev=l.out;});
+    prev.connect(wG);
+  } else {
+    src.connect(wG);
+  }
+  wG.connect(mG);
+  src.start(0);
+
+  const t0=performance.now();
+  const intv=setInterval(()=>{
+    pf.style.width=Math.min(94,(performance.now()-t0)/audioBuf.duration/10)+'%';
+  },80);
+
+  try{
+    const rendered=await offCtx.startRendering();
+    clearInterval(intv);pf.style.width='100%';
+    const wav=encodeWAV(rendered,bits,ch);
+    const blob=new Blob([wav],{type:'audio/wav'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`dm-travel-${Date.now()}.wav`;a.click();
+    setTimeout(()=>{pb.style.display='none';pf.style.width='0%';},2000);
+  }catch(err){clearInterval(intv);alert('Export error: '+err.message);}
+  btn.textContent='⬇ RENDER + EXPORT WAV';btn.disabled=false;
+});
+
+function encodeWAV(ab,bits,numCh){
+  const sr=ab.sampleRate,ns=ab.length;
+  const bps=bits===32?4:bits===24?3:2;
+  const ba=numCh*bps,br=sr*ba,ds=ns*numCh*bps;
+  const buf=new ArrayBuffer(44+ds);const v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+ds,true);ws(8,'WAVE');ws(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,bits===32?3:1,true);
+  v.setUint16(22,numCh,true);v.setUint32(24,sr,true);
+  v.setUint32(28,br,true);v.setUint16(32,ba,true);v.setUint16(34,bits,true);
+  ws(36,'data');v.setUint32(40,ds,true);
+  let off=44;
+  for(let i=0;i<ns;i++){
+    for(let c=0;c<numCh;c++){
+      const cd=ab.getChannelData(Math.min(c,ab.numberOfChannels-1));
+      const s=Math.max(-1,Math.min(1,cd[i]));
+      if(bits===32){v.setFloat32(off,s,true);off+=4;}
+      else if(bits===24){
+        const n=Math.round(s<0?s*0x800000:s*0x7FFFFF)&0xFFFFFF;
+        v.setUint8(off,n&0xFF);v.setUint8(off+1,(n>>8)&0xFF);v.setUint8(off+2,(n>>16)&0xFF);off+=3;
+      } else {
+        v.setInt16(off,Math.round(s<0?s*0x8000:s*0x7FFF),true);off+=2;
+      }
+    }
+  }
+  return buf;
+}
+</script>
+</body>
+</html>
